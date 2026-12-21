@@ -9,6 +9,10 @@ repository = "https://github.com/vasilvestre/anytaskbar"
 keywords = ["taskbar", "widget", "rune", "windows", "overlay"]
 categories = ["gui"]
 
+[workspace]
+members = ["opencode-quota-core"]
+resolver = "3"
+
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "311cae719ff747100b34e2adf71ef495f458f6ea" }
 

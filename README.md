@@ -81,9 +81,18 @@ cargo run --example minimal
 - `DisplayGeometry` and `widget_origin`: where the widget sits in the taskbar band.
 - `debug_probe`: prints what the taskbar visibility check sees.
 
+## Shared quota core
+
+`opencode-quota-core/` is the cross-OS crate shared by the OpenCode Go quota apps:
+
+- `opencode-go-quota`: the Windows tray app and taskbar widget;
+- `cosmic-applet-opencode-usage`: the COSMIC panel applet on Linux.
+
+It calls the OpenCode Go usage API and reads the local OpenCode credential (`opencode.db` or `auth.json`), including the console OAuth token refresh. Both apps build against this repository as a git dependency. See [opencode-quota-core/README.md](opencode-quota-core/README.md).
+
 ## Tests
 
-`cargo test` runs the unit tests and the property tests in `tests/props.rs`. Those properties use [tear](https://github.com/anomalyco/tear) through the `tear-pbt` dev-dependency, pinned to tag `v0.4.0`.
+`cargo test --workspace` runs the unit tests, the property tests in `tests/props.rs` and the `opencode-quota-core` tests. The properties use [tear](https://github.com/anomalyco/tear) through the `tear-pbt` dev-dependency, pinned to tag `v0.4.0`.
 
 They check `widget_origin` for a bottom, top and left taskbar, at scales from 1.0 to 2.0: the widget stays inside the display, is centred in its band or work area, and keeps the requested horizontal offset. The top taskbar property caught a missing division by the display scale, now fixed in `place::widget_origin`.
 
