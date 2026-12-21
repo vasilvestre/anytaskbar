@@ -338,15 +338,6 @@ pub fn raise_topmost(_hwnd: isize) -> bool {
     false
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn helpers_do_not_panic() {
-        let _ = super::visible_on(None);
-        let _ = super::region_is_dark(0, 0, 0, 0);
-    }
-}
-
 /// Debug helper for `--probe`: prints what the visibility check sees.
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -390,5 +381,14 @@ pub fn debug_probe() {
             visible_on(Some((0, 0, 1920, 1080)))
         );
         println!("visible_on(None)={}", visible_on(None));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn helpers_do_not_panic() {
+        let _ = super::visible_on(None);
+        let _ = super::region_is_dark(0, 0, 0, 0);
     }
 }
