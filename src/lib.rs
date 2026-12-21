@@ -17,6 +17,8 @@ mod place;
 mod win;
 
 pub use host::{TaskbarOptions, TaskbarWidget};
+#[cfg(target_os = "linux")]
+pub use linux::{cosmic_applet_height, cosmic_applet_window_options};
 pub use model::{Entry, OnPress, Severity, WIDGET_HEIGHT, WidgetState, view};
 pub use place::{DisplayGeometry, widget_origin};
 pub use win::debug_probe;

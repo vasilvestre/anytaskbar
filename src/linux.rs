@@ -271,6 +271,46 @@ pub fn usable_relative(display: &DisplayGeometry, x: f32, y: f32) -> (f32, f32) 
     (x - offset_x, y - offset_y)
 }
 
+/// Height in points the COSMIC panel gives an applet cell, read from `COSMIC_PANEL_SIZE`.
+/// Returns `None` outside a COSMIC panel applet process.
+pub fn cosmic_applet_height() -> Option<f32> {
+    let size = std::env::var("COSMIC_PANEL_SIZE").ok()?;
+    panel_applet_height(size.trim())
+}
+
+/// Mirrors the COSMIC applet symbolic icon size plus twice its padding for a PanelSize.
+fn panel_applet_height(size: &str) -> Option<f32> {
+    let (icon, padding): (f32, f32) = match size {
+        "XS" => (16.0, 8.0),
+        "S" => (20.0, 10.0),
+        "M" => (28.0, 14.0),
+        "L" => (32.0, 16.0),
+        "XL" => (48.0, 16.0),
+        other => {
+            let raw: f32 = other
+                .strip_prefix("Custom(")?
+                .trim_end_matches(')')
+                .trim()
+                .parse()
+                .ok()?;
+            let rounded = (raw.max(16.0) / 4.0).floor() * 4.0;
+            // Symbolic icon is half the custom size and padding a quarter: the cell equals it.
+            return Some(rounded);
+        }
+    };
+    Some(icon + padding * 2.0)
+}
+
+/// Rune window options for a window hosted by the COSMIC panel as an applet: transparent,
+/// undecorated and not user-resizable, as the panel sizes the cell.
+pub fn cosmic_applet_window_options() -> rune::WindowOptions {
+    rune::WindowOptions::default()
+        .borderless(true)
+        .transparent(true)
+        .resizable(false)
+        .min_size((0.0, 0.0))
+}
+
 /// Shared state for the transparent full-screen probe that measures the compositor usable area.
 #[derive(Clone)]
 pub struct ProbeState {
@@ -363,6 +403,17 @@ mod tests {
         fs::remove_file(mode_dir.join("is_dark")).unwrap();
         assert_eq!(dark_in(&dir), Some(true));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn applet_cell_height_follows_panel_size() {
+        assert_eq!(panel_applet_height("XS"), Some(32.0));
+        assert_eq!(panel_applet_height("S"), Some(40.0));
+        assert_eq!(panel_applet_height("M"), Some(56.0));
+        assert_eq!(panel_applet_height("L"), Some(64.0));
+        assert_eq!(panel_applet_height("XL"), Some(80.0));
+        assert_eq!(panel_applet_height("Custom(50)"), Some(48.0));
+        assert_eq!(panel_applet_height("nope"), None);
     }
 
     #[test]
