@@ -53,6 +53,8 @@ struct Shared {
     dark: bool,
     /// Where the last `present` put the widget, in display-local points.
     origin: Option<(f32, f32)>,
+    /// Usable area size in logical points, measured once on Wayland.
+    usable: Option<(f32, f32)>,
 }
 
 #[derive(Clone)]
@@ -91,7 +93,10 @@ impl TaskbarWidget {
             sample: None,
             dark: false,
             origin: None,
+            usable: None,
         }));
+        #[cfg(target_os = "linux")]
+        spawn_usable_probe(app, &shared);
         spawn_keeper(
             handle.clone(),
             shared.clone(),
@@ -133,6 +138,13 @@ impl TaskbarWidget {
     /// Places the widget on `display`, updates its content and shows or hides it according to
     /// whether the taskbar is on screen.
     pub fn present(&self, display: &DisplayGeometry, offset_x: f32, mut state: WidgetState) {
+        #[cfg(target_os = "linux")]
+        let resolved = {
+            let usable = self.shared.lock().unwrap_or_else(|e| e.into_inner()).usable;
+            crate::linux::with_work_area(display, usable)
+        };
+        #[cfg(target_os = "linux")]
+        let display = &resolved;
         let (mut x, y) = widget_origin(display, self.options.height, offset_x);
         let target = match &display.native {
             Some(id) => DisplayTarget::Native(*id),
@@ -178,10 +190,7 @@ impl TaskbarWidget {
                 shared.display = Some(display_rect);
                 shared.sample = Some(sample);
                 shared.origin = Some((x, y));
-                if visible
-                    && let Some(dark) = win::region_is_dark(sample.0, sample.1, sample.2, sample.3)
-                        .or_else(rune::tray::taskbar_dark)
-                {
+                if visible && let Some(dark) = detect_dark(sample) {
                     shared.dark = dark;
                 }
                 (true, shared.dark)
@@ -191,6 +200,8 @@ impl TaskbarWidget {
             self.handle.hide();
             return;
         }
+        #[cfg(target_os = "linux")]
+        let (x, y) = crate::linux::usable_relative(display, x, y);
         self.handle.set_display(target);
         self.handle.set_placement(Some(OverlayPlacement::Rect {
             x,
@@ -213,6 +224,56 @@ impl TaskbarWidget {
     pub fn hide(&self) {
         self.handle.hide();
     }
+}
+
+/// Whether the taskbar/panel background is dark: sampled pixels on Windows, the desktop theme
+/// elsewhere.
+fn detect_dark(sample: (i32, i32, i32, i32)) -> Option<bool> {
+    win::region_is_dark(sample.0, sample.1, sample.2, sample.3)
+        .or_else(rune::tray::taskbar_dark)
+        .or_else(win::theme_is_dark)
+}
+
+/// Measures the compositor usable area once with a transparent full-screen layer surface. Rune
+/// positions Wayland layer surfaces relative to that area, so the size tells how much the panels
+/// reserve on each axis.
+#[cfg(target_os = "linux")]
+fn spawn_usable_probe<S: 'static>(app: &mut rune::App<S>, shared: &Arc<Mutex<Shared>>) {
+    if !crate::linux::wayland() {
+        return;
+    }
+    let slot = Arc::new(Mutex::new(None));
+    let probe_state = crate::linux::ProbeState { size: slot.clone() };
+    let spec = OverlaySpec::new("anytaskbar-probe", (10.0, 10.0), crate::linux::probe_view)
+        .interactive(false)
+        .wayland_layer(rune::WaylandLayer::Top)
+        .exclusive_zone(rune::ExclusiveZone::None)
+        .options(OverlayOptions {
+            placement: Some(OverlayPlacement::FullScreen),
+            display: DisplayTarget::Primary,
+            ..Default::default()
+        });
+    let probe = app.overlay(spec, probe_state);
+    probe.hide();
+    let shared = shared.clone();
+    let _ = std::thread::Builder::new()
+        .name("anytaskbar-probe".into())
+        .spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            probe.show();
+            let mut size = None;
+            for _ in 0..30 {
+                std::thread::sleep(Duration::from_millis(100));
+                if let Ok(guard) = slot.lock()
+                    && let Some(found) = *guard
+                {
+                    size = Some(found);
+                    break;
+                }
+            }
+            probe.hide();
+            shared.lock().unwrap_or_else(|e| e.into_inner()).usable = size;
+        });
 }
 
 /// Keeps the widget above the taskbar. Explorer re-asserts its own topmost z-order when the
@@ -242,8 +303,7 @@ fn spawn_keeper(
                         let visible = win::visible_on(state.display);
                         let dark_update = if visible
                             && let Some(sample) = state.sample
-                            && let Some(dark) =
-                                win::region_is_dark(sample.0, sample.1, sample.2, sample.3)
+                            && let Some(dark) = detect_dark(sample)
                             && state.dark != dark
                         {
                             state.dark = dark;

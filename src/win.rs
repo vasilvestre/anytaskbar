@@ -318,9 +318,30 @@ pub fn visible_on(_display: Option<(i32, i32, i32, i32)>) -> bool {
     true
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn debug_probe() {
-    println!("Windows only");
+    println!("Windows and Linux only");
+}
+
+/// Whether the desktop theme is dark, on platforms without a taskbar pixel sample.
+#[cfg(target_os = "linux")]
+pub fn theme_is_dark() -> Option<bool> {
+    crate::linux::dark()
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn theme_is_dark() -> Option<bool> {
+    None
+}
+
+/// Debug helper for `--probe` on Linux: session, theme mode and COSMIC panels.
+#[cfg(target_os = "linux")]
+pub fn debug_probe() {
+    println!("wayland={}", crate::linux::wayland());
+    println!("theme dark={:?}", crate::linux::dark());
+    for panel in crate::linux::panels() {
+        println!("panel {panel:?}");
+    }
 }
 
 #[cfg(not(windows))]

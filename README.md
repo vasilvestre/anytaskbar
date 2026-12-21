@@ -79,7 +79,7 @@ cargo run --example minimal
 - `WIDGET_HEIGHT`: the widget height in points.
 - `view`: the Rune view function, for tests and custom specs.
 - `DisplayGeometry` and `widget_origin`: where the widget sits in the taskbar band.
-- `debug_probe`: prints what the taskbar visibility check sees.
+- `debug_probe`: prints the platform probe: the Windows taskbar visibility check, or on Linux the session, theme mode and COSMIC panels.
 
 ## Shared quota core
 
@@ -104,9 +104,13 @@ cargo test --test props
 
 Environment variables: `PBT_SEED=<seed>` repeats a run, `PBT_MAX_RUNS=500` sets the number of cases per property, `PBT_REPLAY=tpbt2_...` replays one case, and `PBT_STATS=1` prints label counts. Failures are saved under `.tear-failures/`.
 
-## Windows only
+## Platforms
 
-The widget targets the Windows taskbar. Linux and macOS backends are future work. The Win32 helpers compile on every platform. Off Windows, `visible_on` returns `true`, `region_is_dark` returns `None`, and `find_own_window` and `raise_topmost` do nothing.
+- **Windows**: a topmost tool window in the taskbar band, kept above Explorer, with the taskbar background sampled for text contrast. The Win32 helpers compile on every platform.
+- **Linux / COSMIC**: a Wayland layer-shell overlay through Rune, placed in the COSMIC panel band. The compositor positions layer surfaces relative to the usable area, so the widget subtracts the work-area origin from its coordinates. At startup a transparent full-screen probe measures the usable area once, then the COSMIC panel configuration (`~/.config/cosmic/com.system76.CosmicPanel.*`) selects the panel edge and splits the reserved band between the panel and the dock. The text contrast follows the COSMIC theme mode (`com.system76.CosmicTheme.Mode/v1/is_dark`), with a GTK dark-theme fallback.
+- **Elsewhere**: `visible_on` returns `true`, `find_own_window` and `raise_topmost` do nothing, and the caller supplies the display geometry.
+
+On Linux the widget cannot list other programs' taskbar widgets, cannot sample screen pixels, and does not hide itself when a fullscreen app covers the panel.
 
 ## License
 
