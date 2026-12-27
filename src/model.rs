@@ -83,13 +83,8 @@ fn base_text(dark: bool) -> Color {
     }
 }
 
-fn muted_text(dark: bool) -> Color {
-    if dark {
-        rgb(175, 175, 182)
-    } else {
-        rgb(96, 96, 104)
-    }
-}
+/// One font for the title, badges and values, so their baselines line up.
+const TEXT_STYLE: TextStyle = TextStyle::new(13.5, 700.0);
 
 /// Colour of a value: near-black on a light bar, near-white on a dark bar, like the other
 /// taskbar readouts. Only an alert or a reached limit switches to amber/red.
@@ -126,8 +121,8 @@ pub fn view(s: &WidgetState, _cx: &mut Cx<WidgetState>) -> El {
         line = line.child(
             text(title.clone())
                 .key("widget-title")
-                .font(TextStyle::new(11.5, 700.0))
-                .color(muted_text(dark)),
+                .font(TEXT_STYLE)
+                .color(base_text(dark)),
         );
     }
 
@@ -136,8 +131,8 @@ pub fn view(s: &WidgetState, _cx: &mut Cx<WidgetState>) -> El {
         line = line.child(
             text(label)
                 .key("widget-placeholder")
-                .font(TextStyle::new(12.5, 600.0))
-                .color(muted_text(dark)),
+                .font(TEXT_STYLE)
+                .color(base_text(dark)),
         );
         return line;
     }
@@ -151,14 +146,10 @@ pub fn view(s: &WidgetState, _cx: &mut Cx<WidgetState>) -> El {
                 .items_center()
                 .child(
                     text(entry.badge.clone())
-                        .font(TextStyle::new(12.0, 600.0))
-                        .color(muted_text(dark)),
+                        .font(TEXT_STYLE)
+                        .color(base_text(dark)),
                 )
-                .child(
-                    text(entry.value.clone())
-                        .font(TextStyle::new(13.5, 700.0))
-                        .color(color),
-                ),
+                .child(text(entry.value.clone()).font(TEXT_STYLE).color(color)),
         );
     }
     line
@@ -280,8 +271,8 @@ mod tests {
 
     #[test]
     fn text_colors_flip_with_the_taskbar() {
-        // Normal values look like the other taskbar readouts: near-black on a light bar,
-        // near-white on a dark one, with no coloured background.
+        // All text, labels included, looks like the other taskbar readouts: near-black on a
+        // light bar, near-white on a dark one, with no coloured background.
         let ok_light = value_color(Severity::Ok, false);
         let ok_dark = value_color(Severity::Ok, true);
         assert!(
@@ -292,16 +283,8 @@ mod tests {
             ok_dark.r > 0.9 && ok_dark.g > 0.9,
             "light text on a dark bar"
         );
-        let muted_light = muted_text(false);
-        let muted_dark = muted_text(true);
-        assert!(
-            muted_light.r < 0.5 && muted_light.r > ok_light.r,
-            "grey labels darker than the values"
-        );
-        assert!(
-            muted_dark.r > 0.6 && muted_dark.r < ok_dark.r,
-            "grey labels lighter than the values"
-        );
+        assert_eq!(base_text(false), ok_light);
+        assert_eq!(base_text(true), ok_dark);
 
         // A warning keeps the neutral ink; only a reached limit turns red, readable on both bars.
         assert_eq!(value_color(Severity::Warn, false), ok_light);
