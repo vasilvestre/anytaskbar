@@ -10,7 +10,7 @@ A micro-framework for small widgets on the Windows taskbar, built on the [Rune](
 - Samples the taskbar background and flips the text between light and dark so it stays readable.
 - Shifts right to stay clear of other programs' widgets in the same taskbar band, such as TraySense or BatteryHub.
 - Re-raises itself above Explorer's taskbar every `refresh_ms`, because Explorer re-asserts its own topmost order.
-- Optionally draws a muted leading title, for example `SYS`, before the readouts.
+- Optionally draws a leading title, for example `SYS`, before the readouts.
 
 ## Usage
 

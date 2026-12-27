@@ -261,6 +261,10 @@ pub fn usable_relative(display: &DisplayGeometry, x: f32, y: f32) -> (f32, f32) 
     if !wayland() {
         return (x, y);
     }
+    relative_to_work_area(display, x, y)
+}
+
+fn relative_to_work_area(display: &DisplayGeometry, x: f32, y: f32) -> (f32, f32) {
     let scale = if display.scale > 0.0 {
         display.scale
     } else {
@@ -428,7 +432,7 @@ mod tests {
         let mut display = geometry(1920.0, 1200.0);
         display.work_y = 37.0;
         display.work_h = 1099.0;
-        let (x, y) = usable_relative(&display, 12.0, 3.5);
+        let (x, y) = relative_to_work_area(&display, 12.0, 3.5);
         assert_eq!(x, 12.0);
         assert!((y - (3.5 - 37.0)).abs() < 0.001);
     }
