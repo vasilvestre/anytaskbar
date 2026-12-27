@@ -54,6 +54,7 @@ struct Shared {
     /// Where the last `present` put the widget, in display-local points.
     origin: Option<(f32, f32)>,
     /// Usable area size in logical points, measured once on Wayland.
+    #[cfg(target_os = "linux")]
     usable: Option<(f32, f32)>,
 }
 
@@ -93,6 +94,7 @@ impl TaskbarWidget {
             sample: None,
             dark: false,
             origin: None,
+            #[cfg(target_os = "linux")]
             usable: None,
         }));
         #[cfg(target_os = "linux")]
